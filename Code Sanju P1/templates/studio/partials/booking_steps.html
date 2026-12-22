@@ -1,0 +1,9 @@
+<ol class="steps">
+  {% for title, text in booking_steps %}
+  <li class="step">
+    <span class="step-num" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
+    <h3 class="step-title"><span class="sr-only">Step {{ forloop.counter }}: </span>{{ title }}</h3>
+    <p>{{ text }}</p>
+  </li>
+  {% endfor %}
+</ol>

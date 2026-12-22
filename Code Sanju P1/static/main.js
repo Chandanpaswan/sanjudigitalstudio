@@ -1,388 +1,218 @@
-/* ============================================================
-   SANJU DIGITAL STUDIO — main.js
-   Global JS: Nav, Parallax, Stars, Scroll Reveal,
-   Stat Counters, Gallery Filter, Touch Lightbox, Form,
-   Mobile Features
-   ============================================================ */
-
+/* ==========================================================================
+   Sanju Digital Studio — main.js
+   Header, mobile navigation, availability search validation, enquiry form,
+   gallery filters and an accessible lightbox. No dependencies.
+   ========================================================================== */
 (function () {
   'use strict';
 
-  /* ── HELPERS ─────────────────────────────────────────── */
-  const $ = (sel, ctx = document) => ctx.querySelector(sel);
-  const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
-  const isMobile = () => window.innerWidth <= 768;
+  var $ = function (sel, ctx) { return (ctx || document).querySelector(sel); };
+  var $$ = function (sel, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(sel)); };
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ── NAV TOGGLE (mobile — full screen menu) ──────────── */
-  const navToggle = $('#navToggle');
-  const navLinks = $('#navLinks');
+  document.documentElement.classList.add('js');
 
-  if (navToggle && navLinks) {
-    navToggle.addEventListener('click', () => {
-      navToggle.classList.toggle('open');
-      navLinks.classList.toggle('mobile-open');
-      const isOpen = navLinks.classList.contains('mobile-open');
-      navToggle.setAttribute('aria-expanded', String(isOpen));
-      navToggle.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
-      document.body.style.overflow = navLinks.classList.contains('mobile-open') ? 'hidden' : '';
+  /* ---------- Header shadow on scroll ---------- */
+  var header = $('#siteHeader');
+  if (header) {
+    var onScroll = function () { header.classList.toggle('is-scrolled', window.scrollY > 8); };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+  }
+
+  /* ---------- Mobile navigation ---------- */
+  var toggle = $('#navToggle');
+  var nav = $('#mainNav');
+  if (toggle && nav) {
+    var icon = $('i', toggle);
+    var setOpen = function (open) {
+      nav.classList.toggle('is-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      $('.sr-only', toggle).textContent = open ? 'Close menu' : 'Menu';
+      if (icon) icon.className = open ? 'fas fa-xmark' : 'fas fa-bars';
+      document.body.style.overflow = open ? 'hidden' : '';
+    };
+    toggle.addEventListener('click', function () { setOpen(!nav.classList.contains('is-open')); });
+    $$('a', nav).forEach(function (a) { a.addEventListener('click', function () { setOpen(false); }); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && nav.classList.contains('is-open')) { setOpen(false); toggle.focus(); }
     });
-    // Close on link click
-    $$('a', navLinks).forEach(a => {
-      a.addEventListener('click', () => {
-        navToggle.classList.remove('open');
-        navLinks.classList.remove('mobile-open');
-        navToggle.setAttribute('aria-expanded', 'false');
-        navToggle.setAttribute('aria-label', 'Open navigation');
-        document.body.style.overflow = '';
-      });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 1023 && nav.classList.contains('is-open')) setOpen(false);
     });
   }
 
-  /* Navbar scroll: transparent → solid */
-  const navbar = $('#navbar');
-  if (navbar) {
-    let lastScroll = 0;
-    window.addEventListener('scroll', () => {
-      const y = window.scrollY;
-      navbar.style.background = y > 60
-        ? 'rgba(8,8,8,0.97)'
-        : 'rgba(8,8,8,0.85)';
-      lastScroll = y;
-    }, { passive: true });
+  /* ---------- Helpers for inline field errors ---------- */
+  function showError(input, errorEl, show) {
+    if (!errorEl) return;
+    errorEl.hidden = !show;
+    if (show) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+  function todayISO() {
+    var d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 10);
   }
 
-  /* ── HERO PARALLAX (disabled on mobile for perf) ──────── */
-  const heroBg = $('#heroBg');
-  if (heroBg) {
-    window.addEventListener('scroll', () => {
-      if (!isMobile()) {
-        heroBg.style.transform = `translateY(${window.scrollY * 0.35}px)`;
-      }
-    }, { passive: true });
+  /* ---------- Homepage availability search ---------- */
+  var searchForm = $('#availabilityForm');
+  if (searchForm) {
+    var occasion = $('#hs-occasion', searchForm);
+    var date = $('#hs-date', searchForm);
+    var occasionErr = $('#hs-occasion-error', searchForm);
+    var dateErr = $('#hs-date-error', searchForm);
+
+    var validateSearch = function () {
+      var okOccasion = !!occasion.value;
+      var okDate = !date.value || date.value >= todayISO();
+      showError(occasion, occasionErr, !okOccasion);
+      showError(date, dateErr, !okDate);
+      return { ok: okOccasion && okDate, first: !okOccasion ? occasion : (!okDate ? date : null) };
+    };
+    searchForm.addEventListener('submit', function (e) {
+      var result = validateSearch();
+      if (!result.ok) { e.preventDefault(); result.first.focus(); return; }
+      if (!date.value) date.disabled = true;   // keep the URL tidy
+    });
+    occasion.addEventListener('change', function () { if (occasion.value) showError(occasion, occasionErr, false); });
+    date.addEventListener('change', function () { if (!date.value || date.value >= todayISO()) showError(date, dateErr, false); });
+    window.addEventListener('pageshow', function () { date.disabled = false; });
   }
 
-  /* ── SHOOTING STARS (canvas — skip on mobile for perf) ── */
-  const canvas = $('#starsCanvas');
-  if (canvas && !isMobile()) {
-    const ctx = canvas.getContext('2d');
-    let W, H, stars = [], shooters = [];
+  /* ---------- Enquiry form: focus errors, prevent double submit ---------- */
+  var enquiry = $('#enquiryForm');
+  if (enquiry) {
+    var dateInput = $('input[type="date"]', enquiry);
+    if (dateInput) dateInput.min = todayISO();
 
-    function resize() {
-      W = canvas.width = canvas.offsetWidth;
-      H = canvas.height = canvas.offsetHeight;
-    }
-    resize();
-    window.addEventListener('resize', resize, { passive: true });
+    var summary = $('#formErrorSummary');
+    var firstInvalid = $('[aria-invalid="true"]', enquiry);
+    if (summary && firstInvalid) firstInvalid.focus();
 
-    // Static stars
-    for (let i = 0; i < 160; i++) {
-      stars.push({
-        x: Math.random(), y: Math.random(),
-        r: Math.random() * 1.2 + 0.3,
-        a: Math.random() * 0.7 + 0.3,
-        speed: Math.random() * 0.0004 + 0.0001,
-        phase: Math.random() * Math.PI * 2
-      });
-    }
-
-    function spawnShooter() {
-      shooters.push({
-        x: Math.random() * W, y: Math.random() * H * 0.5,
-        len: Math.random() * 120 + 60,
-        speed: Math.random() * 6 + 4,
-        angle: Math.PI / 5, life: 1,
-        decay: Math.random() * 0.015 + 0.01,
-        hue: 40 + Math.random() * 30
-      });
-    }
-    setInterval(spawnShooter, 1800);
-
-    let then = performance.now();
-    function draw(now) {
-      const dt = (now - then) / 16.67;
-      then = now;
-      ctx.clearRect(0, 0, W, H);
-
-      stars.forEach(s => {
-        s.phase += s.speed * dt;
-        const alpha = s.a * (0.6 + 0.4 * Math.sin(s.phase));
-        ctx.beginPath();
-        ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255,230,150,${alpha})`;
-        ctx.fill();
-      });
-
-      shooters = shooters.filter(s => s.life > 0);
-      shooters.forEach(s => {
-        const cx = Math.cos(s.angle);
-        const cy = Math.sin(s.angle);
-        const grad = ctx.createLinearGradient(s.x, s.y, s.x - cx * s.len, s.y - cy * s.len);
-        grad.addColorStop(0, `hsla(${s.hue},100%,80%,${s.life})`);
-        grad.addColorStop(1, 'transparent');
-        ctx.beginPath();
-        ctx.moveTo(s.x, s.y);
-        ctx.lineTo(s.x - cx * s.len, s.y - cy * s.len);
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        s.x += cx * s.speed * dt;
-        s.y += cy * s.speed * dt;
-        s.life -= s.decay * dt;
-      });
-
-      requestAnimationFrame(draw);
-    }
-    requestAnimationFrame(draw);
-  }
-
-  /* ── SCROLL REVEAL ───────────────────────────────────── */
-  const revealEls = $$('.reveal, .reveal-left, .reveal-right, .gold-underline');
-
-  const revealObserver = new IntersectionObserver((entries) => {
-    entries.forEach(e => {
-      if (e.isIntersecting) {
-        e.target.classList.add('in-view');
+    enquiry.addEventListener('submit', function (e) {
+      var btn = $('button[type="submit"]', enquiry);
+      if (enquiry.dataset.submitting === '1') { e.preventDefault(); return; }
+      enquiry.dataset.submitting = '1';
+      if (btn) {
+        btn.setAttribute('aria-disabled', 'true');
+        btn.dataset.label = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> ' + (btn.dataset.loadingText || 'Sending…');
       }
     });
-  }, { threshold: 0.08 });
-
-  revealEls.forEach(el => revealObserver.observe(el));
-
-  /* ── ANIMATED STAT COUNTERS ──────────────────────────── */
-  const statEls = $$('.stat-number[data-target]');
-
-  const countObserver = new IntersectionObserver((entries) => {
-    entries.forEach(e => {
-      if (e.isIntersecting && !e.target.dataset.counted) {
-        e.target.dataset.counted = '1';
-        const target = parseInt(e.target.dataset.target, 10);
-        const duration = 1800;
-        const start = performance.now();
-
-        function step(now) {
-          const elapsed = now - start;
-          const progress = Math.min(elapsed / duration, 1);
-          const eased = 1 - (1 - progress) * (1 - progress);
-          const value = Math.floor(eased * target);
-          e.target.textContent = value >= 1000
-            ? (value >= 10000 ? (value / 1000).toFixed(0) + 'K+' : value.toLocaleString('en-IN') + '+')
-            : value + (progress >= 1 && target < 100 ? '+' : '');
-          if (progress < 1) requestAnimationFrame(step);
-          else e.target.textContent = target >= 10000
-            ? (target / 1000).toFixed(0) + 'K+'
-            : target < 100 ? target + '+' : target.toLocaleString('en-IN') + '+';
-        }
-        requestAnimationFrame(step);
-      }
-    });
-  }, { threshold: 0.3 });
-
-  statEls.forEach(el => countObserver.observe(el));
-
-  /* ── GALLERY FILTER ──────────────────────────────────── */
-  const filterBtns = $$('.filter-btn');
-  const galleryItems = $$('.gal-item');
-
-  if (filterBtns.length && galleryItems.length) {
-    filterBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        filterBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const filter = btn.dataset.filter;
-
-        galleryItems.forEach(item => {
-          const cat = item.dataset.category;
-          if (filter === 'all' || cat === filter) {
-            item.style.display = 'block';
-            item.style.animation = 'fadeIn 0.4s ease forwards';
-          } else {
-            item.style.display = 'none';
-          }
-        });
-      });
+    // Restore the button if the visitor comes back from WhatsApp via Back.
+    window.addEventListener('pageshow', function () {
+      var btn = $('button[type="submit"]', enquiry);
+      enquiry.dataset.submitting = '';
+      if (btn && btn.dataset.label) { btn.innerHTML = btn.dataset.label; btn.removeAttribute('aria-disabled'); }
     });
   }
 
-  /* ── LIGHTBOX (Touch Swipe Support) ────────────────────── */
-  const lightbox = $('#lightbox');
-  const lbImg = $('#lbImg');
-  const lbCaption = $('#lbCaption');
-  const lbClose = $('#lbClose');
-  const lbPrev = $('#lbPrev');
-  const lbNext = $('#lbNext');
+  /* ---------- Gallery filters ---------- */
+  var chips = $$('.chip[data-filter]');
+  var items = $$('.gal-item');
+  var status = $('#galleryStatus');
+  var empty = $('#galleryEmpty');
 
-  if (lightbox && galleryItems.length) {
-    let currentIdx = 0;
-    let visibleItems = () => galleryItems.filter(i => i.style.display !== 'none');
+  function applyFilter(filter, push) {
+    var shown = 0;
+    chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.filter === filter)); });
+    items.forEach(function (item) {
+      var match = filter === 'all' || item.dataset.category === filter;
+      item.hidden = !match;
+      if (match) shown++;
+    });
+    if (empty) empty.hidden = shown > 0;
+    if (status) status.textContent = shown + (shown === 1 ? ' photo' : ' photos') + ' shown';
+    if (push && window.history.replaceState) {
+      var url = new URL(window.location.href);
+      if (filter === 'all') url.searchParams.delete('filter'); else url.searchParams.set('filter', filter);
+      window.history.replaceState(null, '', url);
+    }
+  }
+  if (chips.length) {
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () { applyFilter(chip.dataset.filter, true); });
+    });
+  }
 
-    function openLightbox(idx) {
-      const items = visibleItems();
-      currentIdx = idx;
-      const item = items[currentIdx];
-      if (!item) return;
-      const img = item.querySelector('img');
-      const title = item.dataset.title || '';
-      const sub = item.dataset.sub || '';
-      lbImg.src = img.src;
-      lbImg.alt = img.alt || 'Photography portfolio Faridabad';
-      lbCaption.textContent = title + (sub ? ' — ' + sub : '');
-      lightbox.classList.add('open');
+  /* ---------- Lightbox ---------- */
+  var lightbox = $('#lightbox');
+  if (lightbox && items.length) {
+    var lbImg = $('#lbImg');
+    var lbCaption = $('#lbCaption');
+    var current = 0;
+    var opener = null;
+
+    var visible = function () { return items.filter(function (i) { return !i.hidden; }); };
+    var show = function (idx) {
+      var list = visible();
+      if (!list.length) return;
+      current = (idx + list.length) % list.length;
+      var btn = $('.gal-open', list[current]);
+      var img = $('img', btn);
+      lbImg.src = btn.dataset.src;
+      lbImg.alt = img.alt;
+      lbCaption.textContent = btn.dataset.title + ' (' + (current + 1) + ' of ' + list.length + ')';
+    };
+    var open = function (idx, trigger) {
+      opener = trigger;
+      show(idx);
+      lightbox.hidden = false;
       document.body.style.overflow = 'hidden';
-    }
-
-    function closeLightbox() {
-      lightbox.classList.remove('open');
+      $('#lbClose').focus();
+    };
+    var close = function () {
+      lightbox.hidden = true;
       document.body.style.overflow = '';
-    }
+      if (opener) opener.focus();
+    };
 
-    function prevImage() {
-      const vis = visibleItems();
-      currentIdx = (currentIdx - 1 + vis.length) % vis.length;
-      openLightbox(currentIdx);
-    }
-
-    function nextImage() {
-      const vis = visibleItems();
-      currentIdx = (currentIdx + 1) % vis.length;
-      openLightbox(currentIdx);
-    }
-
-    galleryItems.forEach((item) => {
-      item.addEventListener('click', () => {
-        const vis = visibleItems();
-        const visIdx = vis.indexOf(item);
-        openLightbox(visIdx);
-      });
+    items.forEach(function (item) {
+      var btn = $('.gal-open', item);
+      btn.addEventListener('click', function () { open(visible().indexOf(item), btn); });
     });
+    $('#lbClose').addEventListener('click', close);
+    $('#lbPrev').addEventListener('click', function () { show(current - 1); });
+    $('#lbNext').addEventListener('click', function () { show(current + 1); });
+    lightbox.addEventListener('click', function (e) { if (e.target === lightbox) close(); });
 
-    if (lbClose) lbClose.addEventListener('click', closeLightbox);
-    lightbox.addEventListener('click', e => {
-      if (e.target === lightbox) closeLightbox();
-    });
-
-    if (lbPrev) lbPrev.addEventListener('click', prevImage);
-    if (lbNext) lbNext.addEventListener('click', nextImage);
-
-    // Keyboard nav
-    document.addEventListener('keydown', e => {
-      if (!lightbox.classList.contains('open')) return;
-      if (e.key === 'Escape') closeLightbox();
-      if (e.key === 'ArrowLeft') prevImage();
-      if (e.key === 'ArrowRight') nextImage();
-    });
-
-    // TOUCH SWIPE support for lightbox
-    let touchStartX = 0;
-    let touchStartY = 0;
-
-    lightbox.addEventListener('touchstart', (e) => {
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-    }, { passive: true });
-
-    lightbox.addEventListener('touchend', (e) => {
-      const deltaX = e.changedTouches[0].clientX - touchStartX;
-      const deltaY = e.changedTouches[0].clientY - touchStartY;
-      const absDX = Math.abs(deltaX);
-      const absDY = Math.abs(deltaY);
-
-      if (absDX > 50 && absDX > absDY) {
-        // Horizontal swipe
-        if (deltaX > 0) prevImage(); // swipe right → prev
-        else nextImage();            // swipe left  → next
-      } else if (absDY > 80) {
-        // Vertical swipe = close
-        closeLightbox();
+    document.addEventListener('keydown', function (e) {
+      if (lightbox.hidden) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowLeft') show(current - 1);
+      else if (e.key === 'ArrowRight') show(current + 1);
+      else if (e.key === 'Tab') {            // keep focus inside the dialog
+        var focusables = $$('button', lightbox);
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
+    });
+
+    var startX = 0, startY = 0;
+    lightbox.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; startY = e.touches[0].clientY; }, { passive: true });
+    lightbox.addEventListener('touchend', function (e) {
+      var dx = e.changedTouches[0].clientX - startX;
+      var dy = e.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(current + (dx < 0 ? 1 : -1));
+      else if (dy > 90) close();
     }, { passive: true });
   }
 
-  /* ── CONTACT FORM ────────────────────────────────────── */
-  const contactForm = $('#contactForm');
-  if (contactForm) {
-    contactForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      const name = $('#fname', this)?.value.trim();
-      const phone = $('#fphone', this)?.value.trim();
-      const service = $('#fservice', this)?.value;
-      const msg = $('#fmsg', this)?.value.trim();
-
-      if (!name || !phone || !service || !msg) {
-        alert('Please fill in all required fields (Name, Phone, Service, Message).');
-        return;
-      }
-
-      // Simulate submission
-      const btn = this.querySelector('.form-submit');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending…';
-
-      setTimeout(() => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Message';
-        const successEl = $('#formSuccess');
-        if (successEl) {
-          successEl.style.display = 'block';
-          successEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-        contactForm.reset();
-      }, 1500);
-    });
-  }
-
-  /* ── SMOOTH PAGE TRANSITION ──────────────────────────── */
-  document.querySelectorAll('a[href]').forEach(link => {
-    const href = link.getAttribute('href');
-    if (
-      href &&
-      !href.startsWith('#') &&
-      !href.startsWith('http') &&
-      !href.startsWith('tel:') &&
-      !href.startsWith('mailto:') &&
-      !href.startsWith('https://wa.me') &&
-      !link.classList.contains('call-btn') &&
-      !link.classList.contains('wa-btn-bar')
-    ) {
-      link.addEventListener('click', function (e) {
-        e.preventDefault();
-        document.body.style.opacity = '0';
-        document.body.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => { window.location.href = href; }, 260);
+  /* ---------- Gentle section reveal ---------- */
+  if (!reduceMotion && 'IntersectionObserver' in window) {
+    var targets = $$('.section-head, .occasion-tile, .step, .card, .split-media, .split-copy, .cta-band');
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.classList.add('in-view'); io.unobserve(entry.target); }
       });
-    }
-  });
-
-  // Fade in on load
-  document.body.style.opacity = '0';
-  document.body.style.transition = 'opacity 0.4s ease';
-  window.addEventListener('load', () => {
-    document.body.style.opacity = '1';
-  });
-
-  /* ── FILTER BAR HORIZONTAL SCROLL (mobile) ──────────── */
-  const filterBar = $('.filter-bar');
-  if (filterBar && isMobile()) {
-    filterBar.style.overflowX = 'auto';
-    filterBar.style.flexWrap = 'nowrap';
-    filterBar.style.WebkitOverflowScrolling = 'touch';
-    filterBar.style.scrollbarWidth = 'none';
-    filterBar.style.msOverflowStyle = 'none';
-  }
-
-  /* ── DAY / NIGHT MODE TOGGLE ──────────────────────────── */
-  const themeToggle = $('#themeToggle');
-  if (themeToggle) {
-    // Restore saved preference
-    const saved = localStorage.getItem('sanju-theme');
-    if (saved === 'day') {
-      document.body.classList.add('day-mode');
-    }
-
-    themeToggle.addEventListener('click', () => {
-      document.body.classList.toggle('day-mode');
-      const isDayMode = document.body.classList.contains('day-mode');
-      localStorage.setItem('sanju-theme', isDayMode ? 'day' : 'night');
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    targets.forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight) return;   // already on screen: never hide it
+      el.classList.add('reveal');
+      io.observe(el);
     });
   }
-
 })();

@@ -1,60 +1,84 @@
-from django.contrib import messages
+from urllib.parse import quote
+
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from .content import BOOKING_STEPS, GALLERY_ITEMS, SERVICE_BY_KEY, SERVICES
 from .forms import ContactForm
 from .models import BlogPost, Page
 
-
-GALLERY_ITEMS = [
-    ("img/wedding-1.jpg", "Wedding stories", "wedding"),
-    ("img/prewedding-1.jpg", "Pre-wedding moments", "prewedding"),
-    ("img/baby-maternity.jpg", "Baby and maternity", "baby"),
-    ("img/portrait-1.jpg", "Portraits", "portrait"),
-    ("img/reception-1.jpg", "Reception details", "wedding"),
-    ("img/product-1.jpg", "Product photography", "product"),
-]
 
 WHATSAPP_NUMBER = "919911256384"
 
 
 def site_context(**extra):
-    return {"whatsapp_number": WHATSAPP_NUMBER, **extra}
+    return {"whatsapp_number": WHATSAPP_NUMBER, "services_nav": SERVICES, **extra}
 
 
 def home(request):
-    return render(request, "studio/home.html", site_context(featured_images=GALLERY_ITEMS[:4]))
+    return render(
+        request,
+        "studio/home.html",
+        site_context(services=SERVICES, booking_steps=BOOKING_STEPS, today=timezone.localdate()),
+    )
 
 
 def about(request):
-    return render(request, "studio/about.html", site_context())
+    return render(request, "studio/about.html", site_context(booking_steps=BOOKING_STEPS))
 
 
 def services(request):
-    services = [
-        ("Wedding photography", "img/wedding-1.jpg", "Natural, cinematic coverage for the moments you will keep returning to."),
-        ("Pre-wedding shoots", "img/prewedding-1.jpg", "A relaxed outdoor session built around your chemistry and favourite places."),
-        ("Portraits and passports", "img/portrait-1.jpg", "Polished portraits and quick, professional passport photos in the studio."),
-        ("Baby and maternity", "img/baby-maternity.jpg", "Gentle, expressive portraits for new chapters and growing families."),
-        ("Product photography", "img/product-1.jpg", "Clean, considered images that help your products earn attention online."),
-        ("Events and receptions", "img/reception-1.jpg", "Energetic event coverage that catches the atmosphere as it unfolds."),
-    ]
-    return render(request, "studio/services.html", site_context(services=services))
+    return render(request, "studio/services.html", site_context(services=SERVICES))
 
 
 def gallery(request):
-    return render(request, "studio/gallery.html", site_context(gallery_items=GALLERY_ITEMS))
+    active = request.GET.get("filter", "all")
+    if active != "all" and active not in SERVICE_BY_KEY:
+        active = "all"
+    categories = {item["category"] for item in GALLERY_ITEMS}
+    filters = [s for s in SERVICES if s["key"] in categories]
+    return render(
+        request,
+        "studio/gallery.html",
+        site_context(gallery_items=GALLERY_ITEMS, gallery_filters=filters, active_filter=active),
+    )
+
+
+def _whatsapp_enquiry_url(data):
+    occasion = SERVICE_BY_KEY[data["occasion"]]["title"]
+    lines = [
+        "Hello Sanju Digital Studio, I would like to check availability.",
+        f"Name: {data['name']}",
+        f"Phone: {data['phone']}",
+        f"Occasion: {occasion}",
+    ]
+    if data.get("event_date"):
+        lines.append(f"Date: {data['event_date']:%d %b %Y}")
+    if data.get("location"):
+        lines.append(f"Venue/area: {data['location']}")
+    lines.append(f"Details: {data['message']}")
+    return f"https://wa.me/{WHATSAPP_NUMBER}?text={quote(chr(10).join(lines))}"
 
 
 def contact(request):
-    form = ContactForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        messages.success(request, "Thanks. We will call you shortly to confirm your session.")
-        return redirect("studio:contact")
-    return render(request, "studio/contact.html", site_context(form=form))
+    if request.method == "POST":
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            # The site has no mail/database backend in production, so hand the
+            # validated enquiry to WhatsApp, prefilled, for the visitor to send.
+            return redirect(_whatsapp_enquiry_url(form.cleaned_data))
+    else:
+        initial = {}
+        if request.GET.get("occasion") in SERVICE_BY_KEY:
+            initial["occasion"] = request.GET["occasion"]
+        for field in ("event_date", "location"):
+            if request.GET.get(field):
+                initial[field] = request.GET[field][:120]
+        form = ContactForm(initial=initial)
+    return render(request, "studio/contact.html", site_context(form=form, booking_steps=BOOKING_STEPS))
 
 
 def blog_list(request):

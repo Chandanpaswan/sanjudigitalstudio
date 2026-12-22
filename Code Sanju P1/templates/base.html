@@ -1,61 +1,116 @@
-{% load static %}
-<!doctype html>
-<html lang="en">
+{% load static %}{% with url_name=request.resolver_match.url_name %}<!doctype html>
+<html lang="en-IN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="{% block meta_description %}Sanju Digital Studio creates warm, cinematic wedding, portrait, baby and product photography in Faridabad and Delhi NCR.{% endblock %}">
   <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#ffffff">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sanju Digital Studio">
   <meta property="og:title" content="{% block og_title %}Sanju Digital Studio | Photography in Faridabad{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Warm, cinematic photography for people, families and brands across Faridabad and Delhi NCR.{% endblock %}">
   <meta property="og:url" content="{{ request.build_absolute_uri }}">
-  <meta property="og:image" content="{% block og_image %}{% static 'img/hero-bg.jpg' %}{% endblock %}">
-  <link rel="canonical" href="{% block canonical_url %}{{ request.build_absolute_uri }}{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'img/hero-bg.jpg' %}{% endblock %}">
+  <link rel="canonical" href="{% block canonical_url %}{{ request.scheme }}://{{ request.get_host }}{{ request.path }}{% endblock %}">
   <title>{% block title %}Sanju Digital Studio | Faridabad Photography{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'style.css' %}">
-  <link rel="stylesheet" href="{% static 'redesign.css' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="{% static 'site.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
-  <nav class="navbar" id="navbar">
-    <div class="nav-inner">
-      <a class="nav-logo" href="{% url 'studio:home' %}" aria-label="Sanju Digital Studio home">
-        <span class="logo-icon"><i class="fas fa-camera-retro"></i></span>
-        <span class="logo-text"><span class="studio-name">Sanju Digital Studio</span><span class="studio-sub">Faridabad · Delhi NCR</span></span>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner container-wide">
+      <a class="brand" href="{% url 'studio:home' %}" aria-label="Sanju Digital Studio, home">
+        <span class="brand-mark" aria-hidden="true"><i class="fas fa-camera-retro"></i></span>
+        <span class="brand-text"><span class="brand-name">Sanju Digital Studio</span><span class="brand-sub">Faridabad · Delhi NCR</span></span>
       </a>
-      <button id="navToggle" class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><i class="fas fa-bars"></i></button>
-      <ul id="navLinks" class="nav-links">
-        <li><a class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'studio:home' %}">Home</a></li>
-        <li><a class="{% if request.resolver_match.url_name == 'services' %}active{% endif %}" href="{% url 'studio:services' %}">Services</a></li>
-        <li><a class="{% if request.resolver_match.url_name == 'gallery' %}active{% endif %}" href="{% url 'studio:gallery' %}">Gallery</a></li>
-        <li><a class="{% if request.resolver_match.url_name == 'about' %}active{% endif %}" href="{% url 'studio:about' %}">About</a></li>
-        <li><a class="{% if request.resolver_match.url_name == 'contact' %}active{% endif %}" href="{% url 'studio:contact' %}">Contact</a></li>
-        <li><a class="{% if request.resolver_match.url_name == 'blog_list' %}active{% endif %}" href="{% url 'studio:blog_list' %}">Journal</a></li>
-      </ul>
-      <a class="nav-cta" href="{% url 'studio:contact' %}"><span>Get a quote</span><i class="fas fa-arrow-up-right-from-square"></i></a>
-    </div>
-  </nav>
 
-  {% if messages %}
-    <div class="container" style="padding-top: 90px">
-      {% for message in messages %}<div class="form-success" style="display:block">{{ message }}</div>{% endfor %}
-    </div>
-  {% endif %}
-  {% block content %}{% endblock %}
+      <nav class="main-nav" id="mainNav" aria-label="Main">
+        <ul>
+          <li><a href="{% url 'studio:home' %}"{% if url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
+          <li><a href="{% url 'studio:services' %}"{% if url_name == 'services' %} aria-current="page"{% endif %}>Services</a></li>
+          <li><a href="{% url 'studio:gallery' %}"{% if url_name == 'gallery' %} aria-current="page"{% endif %}>Gallery</a></li>
+          <li><a href="{% url 'studio:home' %}#how-it-works">How it works</a></li>
+          <li><a href="{% url 'studio:about' %}"{% if url_name == 'about' %} aria-current="page"{% endif %}>About</a></li>
+          <li><a href="{% url 'studio:blog_list' %}"{% if url_name == 'blog_list' or url_name == 'blog_detail' %} aria-current="page"{% endif %}>Journal</a></li>
+        </ul>
+        <div class="mobile-nav-actions">
+          <a class="btn btn-primary btn-block" href="{% url 'studio:contact' %}">Check availability</a>
+          <a class="btn btn-secondary btn-block" href="tel:+919911256384"><i class="fas fa-phone" aria-hidden="true"></i> Call 99112 56384</a>
+        </div>
+      </nav>
 
-  <a class="wa-float" href="https://wa.me/{{ whatsapp_number }}?text=Hello%20Sanju%20Digital%20Studio%2C%20I%20would%20like%20to%20know%20more%20about%20your%20photography%20services." target="_blank" rel="noopener" aria-label="Chat with Sanju Digital Studio on WhatsApp" title="Chat on WhatsApp"><i class="fab fa-whatsapp"></i></a>
-
-  <footer class="footer">
-    <div class="container footer-grid">
-      <div class="footer-brand"><a class="nav-logo" href="{% url 'studio:home' %}"><span class="logo-icon"><i class="fas fa-camera-retro"></i></span><span class="logo-text"><span class="studio-name">Sanju Digital Studio</span><span class="studio-sub">Faridabad · Delhi NCR</span></span></a><p>Warm, cinematic photography for weddings, families, portraits and brands.</p><div class="footer-social"><a href="https://wa.me/{{ whatsapp_number }}" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a><a href="tel:9911256384" aria-label="Call Sanju Digital Studio"><i class="fas fa-phone"></i></a></div></div>
-      <div class="footer-col"><h4>Explore</h4><ul><li><a href="{% url 'studio:about' %}">About the studio</a></li><li><a href="{% url 'studio:services' %}">Photography services</a></li><li><a href="{% url 'studio:gallery' %}">Selected work</a></li><li><a href="{% url 'studio:blog_list' %}">Studio journal</a></li></ul></div>
-      <div class="footer-col"><h4>Contact</h4><ul><li><a href="tel:9911256384">9911 256 384</a></li><li><span>Sector 15, Faridabad</span></li><li><span>Open daily · 9 AM–8 PM</span></li></ul></div>
+      <div class="header-actions">
+        <a class="header-phone" href="tel:+919911256384"><i class="fas fa-phone" aria-hidden="true"></i><span>99112 56384</span></a>
+        <a class="btn btn-primary btn-sm" href="{% url 'studio:contact' %}"{% if url_name == 'contact' %} aria-current="page"{% endif %}>Check availability</a>
+        <button class="nav-toggle" id="navToggle" type="button" aria-controls="mainNav" aria-expanded="false">
+          <span class="sr-only">Menu</span><i class="fas fa-bars" aria-hidden="true"></i>
+        </button>
+      </div>
     </div>
-    <div class="footer-bottom">© {% now "Y" %} Sanju Digital Studio · Crafted for real stories in Faridabad and Delhi NCR</div>
+  </header>
+
+  <main id="main">
+    {% if messages %}
+      <div class="container notice-wrap" role="status">
+        {% for message in messages %}<div class="notice notice-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <a class="wa-float" href="https://wa.me/{{ whatsapp_number }}?text=Hello%20Sanju%20Digital%20Studio%2C%20I%20would%20like%20to%20know%20more%20about%20your%20photography%20services." target="_blank" rel="noopener" aria-label="Chat with Sanju Digital Studio on WhatsApp (opens in a new tab)"><i class="fab fa-whatsapp" aria-hidden="true"></i></a>
+
+  <footer class="site-footer">
+    <div class="container-wide footer-grid">
+      <div class="footer-brand">
+        <a class="brand brand-light" href="{% url 'studio:home' %}">
+          <span class="brand-mark" aria-hidden="true"><i class="fas fa-camera-retro"></i></span>
+          <span class="brand-text"><span class="brand-name">Sanju Digital Studio</span><span class="brand-sub">Faridabad · Delhi NCR</span></span>
+        </a>
+        <p>Warm, cinematic photography for weddings, families, portraits and brands, made in Faridabad since 2014.</p>
+        <div class="footer-social">
+          <a href="https://wa.me/{{ whatsapp_number }}" target="_blank" rel="noopener" aria-label="WhatsApp (opens in a new tab)"><i class="fab fa-whatsapp" aria-hidden="true"></i></a>
+          <a href="tel:+919911256384" aria-label="Call the studio"><i class="fas fa-phone" aria-hidden="true"></i></a>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h2>Discover</h2>
+        <ul>
+          <li><a href="{% url 'studio:home' %}">Home</a></li>
+          <li><a href="{% url 'studio:gallery' %}">Selected work</a></li>
+          <li><a href="{% url 'studio:home' %}#how-it-works">How it works</a></li>
+          <li><a href="{% url 'studio:blog_list' %}">Journal &amp; inspiration</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Services</h2>
+        <ul>
+          {% for service in services_nav|slice:":4" %}<li><a href="{% url 'studio:contact' %}?occasion={{ service.key }}">{{ service.title }}</a></li>{% endfor %}
+          <li><a href="{% url 'studio:services' %}">All services</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Studio</h2>
+        <ul>
+          <li><a href="{% url 'studio:about' %}">About us</a></li>
+          <li><a href="{% url 'studio:contact' %}">Contact &amp; booking</a></li>
+          <li><a href="tel:+919911256384">99112 56384</a></li>
+          <li><span>Sector 15, Faridabad · Open daily 9 AM–8 PM</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom container-wide">
+      <span>© {% now "Y" %} Sanju Digital Studio</span>
+      <span>Made for real stories in Faridabad and Delhi NCR</span>
+    </div>
   </footer>
-  <script src="{% static 'main.js' %}"></script>
+  <script src="{% static 'main.js' %}" defer></script>
 </body>
-</html>
+</html>{% endwith %}

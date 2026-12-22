@@ -3,7 +3,31 @@
 {% block title %}About the Studio | Sanju Digital Studio{% endblock %}
 {% block meta_description %}Meet Sanju Digital Studio, a Faridabad photography team creating warm, cinematic images for families, couples and brands across Delhi NCR.{% endblock %}
 {% block content %}
-<section class="page-hero" style="background-image:linear-gradient(90deg,rgba(10,12,15,.9),rgba(10,12,15,.25)),url('{% static 'img/photographer-work.jpg' %}')"><div class="page-hero-content"><p class="eyebrow">The people behind the frames</p><h1>About the studio</h1><p>People, light and honest stories.</p></div></section>
-<section class="section section-paper"><div class="container story-layout"><div class="story-img"><img src="{% static 'img/team-sanjay.jpg' %}" alt="Sanjay Kumar photographing a wedding" loading="lazy"><div class="story-img-badge">Since 2014<small>Faridabad</small></div></div><div class="story-text"><p class="eyebrow">A small studio with a big heart</p><h2 class="section-title">We photograph<br><em>how it felt.</em></h2><p>Sanju Digital Studio is a close-knit team creating warm, cinematic photographs for families, couples and growing brands across Faridabad and Delhi NCR.</p><p>From a quiet portrait to a full wedding day, we bring calm direction, thoughtful composition and an eye for the moments that happen between the planned ones.</p><a class="btn btn-dark" href="{% url 'studio:contact' %}">Work with us <i class="fas fa-arrow-right"></i></a></div></div></section>
-<section class="section section-dark"><div class="container split-feature"><div><p class="eyebrow">Why people choose us</p><h2 class="section-title">Calm in the room.<br><em>Care in the edit.</em></h2></div><div><p class="large-copy">We keep the experience personal, clear and unhurried, so you can stay present while we take care of the details.</p><a class="btn btn-outline" href="{% url 'studio:services' %}">See what we create</a></div></div></section>
+{% include "studio/partials/page_hero.html" with eyebrow="The people behind the frames" title="About the studio" lead="People, light and honest stories — photographed in Faridabad since 2014." image="img/photographer-work.jpg" %}
+<section class="section" aria-labelledby="story-title">
+  <div class="container split">
+    <div class="split-media">
+      <img src="{% static 'img/team-sanjay.jpg' %}" alt="Sanjay Kumar photographing a wedding" loading="lazy" decoding="async">
+      <div class="media-badge">Since 2014<small>Faridabad</small></div>
+    </div>
+    <div class="split-copy">
+      <p class="eyebrow">A small studio with a big heart</p>
+      <h2 id="story-title" class="section-title">We photograph <em>how it felt.</em></h2>
+      <p>Sanju Digital Studio is a close-knit team creating warm, cinematic photographs for families, couples and growing brands across Faridabad and Delhi NCR.</p>
+      <p>From a quiet portrait to a full wedding day, we bring calm direction, thoughtful composition and an eye for the moments that happen between the planned ones.</p>
+      <a class="btn btn-primary" href="{% url 'studio:contact' %}">Work with us <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+    </div>
+  </div>
+</section>
+<section class="section section-soft" aria-labelledby="how-title">
+  <div class="container">
+    <div class="section-head section-head-center">
+      <div>
+        <p class="eyebrow">Calm in the room. Care in the edit.</p>
+        <h2 id="how-title" class="section-title">How we work with you.</h2>
+      </div>
+    </div>
+    {% include "studio/partials/booking_steps.html" %}
+  </div>
+</section>
 {% endblock %}
